@@ -16,7 +16,9 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/diff_view.py 条文差异处置视图专用接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/clause_diff.py 条文解析/匹配/语义差异引擎
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -75,3 +77,29 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 条文差异处置视图
+
+版本比对在字段差异之外，另提供按合同原文核对的条文差异处置视图（前端路由
+`/compare/clause-diff`，导航「条文差异处置」）。
+
+接口前缀 `/api/compare/clause-diff`：
+
+| 接口 | 说明 |
+| --- | --- |
+| `POST /views` | 以两份确定合同的`合同条款文本`生成/刷新视图 |
+| `GET /views` / `GET /views/{id}` | 列出或读取视图 |
+| `GET /views/{id}/evidence/{新条号}` | 从新条号定位旧证据（条文移动回溯） |
+| `POST /views/{id}/reviews` | 把一项未解决差异关联原文与外聘意见送审 |
+| `POST /external-opinions/confirm` | 确认尚待确认的外聘意见 |
+
+处置规则：
+
+- 差异只按两份确定的合同原文核对。条号变化但正文未改判为「条文移动」，
+  不新增处置项，但保留新条号→旧条号/旧原文的定位关系。
+- 正文变化（如单方解约改为双向解除）才进入语义复核清单，逐项列复核要点。
+- 送审审批单携带视图所用两份原文、新旧条文与关联外聘意见；外聘意见记录实际
+  适用范围，只能作为旧版原文证据，不能冒充新版条文。尚待确认或依据冲突的
+  意见会被标注，审批可「不予受理」。
+- 同一差异补证后可再次送审；已审批通过的差异不会随重新生成的清单再次送审。
+- 审批通过才生成签章记录，用章修订范围仅包含真实批准的差异；不予受理不产生用章。
